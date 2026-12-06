@@ -34,7 +34,7 @@ class ServiceAcceptance(unittest.TestCase):
         self.temp.cleanup()
 
     def enroll(self,method='SCREENING',pid='P01',finger='RI',sid='SV123'):
-        draft=self.app.enrollment(sid,pid,finger,method)
+        draft=self.app.enrollment(sid,pid,finger,method,target_samples=2)
         draft.add(synthetic_image())
         self.assertEqual(draft.add(synthetic_image())[0],'ENROLLED')
         return draft
@@ -85,12 +85,12 @@ class ServiceAcceptance(unittest.TestCase):
         for pid,finger in (('P02','RI'),('P01','LI')):
             with self.subTest(pid=pid,finger=finger):
                 with self.assertRaisesRegex(ValueError,'same participant and finger'):
-                    self.app.enrollment('SV123',pid,finger,'SCREENING')
+                    self.app.enrollment('SV123',pid,finger,'SCREENING',target_samples=2)
         self.enroll('SCREENING')
 
     def test_concurrent_drafts_recheck_identity_at_atomic_save(self):
-        first=self.app.enrollment('SV123','P01','RI','BASELINE')
-        second=self.app.enrollment('SV123','P01','LI','SCREENING')
+        first=self.app.enrollment('SV123','P01','RI','BASELINE',target_samples=2)
+        second=self.app.enrollment('SV123','P01','LI','SCREENING',target_samples=2)
         first.add(synthetic_image());second.add(synthetic_image())
         first.add(synthetic_image())
         with self.assertRaisesRegex(ValueError,'same participant and finger'):
@@ -163,7 +163,7 @@ class ServiceAcceptance(unittest.TestCase):
         if replacement:
             self.enroll()
         before=self.db.query('SELECT * FROM templates')
-        draft=self.app.enrollment('SV123','P01','RI','SCREENING')
+        draft=self.app.enrollment('SV123','P01','RI','SCREENING',target_samples=2)
         draft.add(synthetic_image())
         cancel=threading.Event()
         native=getattr(enrollment_module,stage)
@@ -194,7 +194,7 @@ class ServiceAcceptance(unittest.TestCase):
     def test_cancel_during_first_sample_analysis_or_extraction_keeps_no_sample(self):
         for stage in ('analyze','extract'):
             with self.subTest(stage=stage):
-                draft=self.app.enrollment('SV123','P01','RI','SCREENING')
+                draft=self.app.enrollment('SV123','P01','RI','SCREENING',target_samples=2)
                 cancel=threading.Event()
                 native=getattr(enrollment_module,stage)
                 def interrupt(*args,**kwargs):
@@ -209,7 +209,7 @@ class ServiceAcceptance(unittest.TestCase):
                 self.assertFalse(self.db.query('SELECT * FROM templates'))
 
     def test_precancelled_enrollment_does_not_analyze(self):
-        draft=self.app.enrollment('SV123','P01','RI','SCREENING')
+        draft=self.app.enrollment('SV123','P01','RI','SCREENING',target_samples=2)
         cancel=threading.Event();cancel.set()
         with patch('src.enrollment.analyze') as analysis:
             self.assertEqual(draft.add(synthetic_image(),cancel=cancel)[0],'ENROLLMENT_CANCELLED')

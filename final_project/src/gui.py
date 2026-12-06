@@ -34,11 +34,12 @@ MESSAGES={'ATTENDANCE_RECORDED':'Đã ghi nhận điểm danh','DUPLICATE':'Đã
  'SESSION_CLOSED':'Buổi điểm danh đang đóng','UNKNOWN_SESSION':'Chưa có buổi điểm danh',
  'UNKNOWN_STUDENT':'Chưa có sinh viên','TEMPLATE_NOT_FOUND':'Chưa đăng ký mẫu vân tay',
  'ACQUISITION_FAILURE':'Chưa thu được ảnh','PROCESSING_FAILURE':'Ảnh chưa đủ thông tin so khớp',
- 'ENROLLED':'Đã lưu hai mẫu vân tay','ENROLLMENT_FAILED':'Đăng ký chưa thành công',
+ 'ENROLLED':'Đã lưu mẫu vân tay','ENROLLMENT_FAILED':'Đăng ký chưa thành công',
  'ENROLLMENT_CANCELLED':'Đã hủy đăng ký',
  'SAMPLE_1_ACCEPTED_LIFT_AND_REPLACE_SAME_FINGER':'Đã nhận mẫu 1. Nhấc và đặt lại cùng ngón.',
+ 'SAMPLE_ACCEPTED':'Đã nhận mẫu. Nhấc tay trước lần thu tiếp theo.',
  'QUALITY_RETRY':'Chất lượng chưa đạt. Thu lại mẫu hiện tại.',
- 'INCONSISTENT_SAMPLES_RETRY':'Hai mẫu chưa phù hợp. Thu lại mẫu 2 cùng ngón.',
+ 'INCONSISTENT_SAMPLES_RETRY':'Mẫu chưa khớp với vân đã thu. Đặt lại gần tâm, cùng ngón.',
  'UNUSABLE_IMAGE_RETRY':'Vùng vân chưa đủ rõ. Thu lại mẫu hiện tại.',
  'ACQUISITION_FAILURE_RETRY':'Chưa thu được ảnh. Có thể thử lại.',
  'PROCESSING_FAILURE_RETRY':'Ảnh không hợp lệ. Thu lại mẫu hiện tại.'}
@@ -48,6 +49,8 @@ def explain_error(error):
     text=str(error)
     if '80070005' in text:
         return 'Chưa có quyền đọc RAW (0x80070005). Mở lại bằng START_PROJECT.bat và chấp thuận UAC.'
+    if 'Capture timeout' in text:return 'Hết thời gian chờ ảnh. Nhấc ngón, chọn thu lại rồi đặt nhẹ phần giữa đầu ngón lên cảm biến.'
+    if text.startswith('Capture failed: worker exit'):return 'Cảm biến chưa trả đủ ảnh. Chọn thu lại; nếu tiếp diễn, xem mã lỗi trong nhật ký.\n'+text
     translations={'Administrator login required':'Cần mở khóa quản trị',
         'Incorrect administrator password':'Mật khẩu chưa đúng','Use at least 8 characters':'Mật khẩu cần ít nhất 8 ký tự',
         'Passwords do not match':'Hai mật khẩu chưa khớp','Consent is required':'Cần đồng ý trước khi thu ảnh',
@@ -277,8 +280,10 @@ class Window(QMainWindow):
     def build_enrollment(self,layout):
         box=self.card(layout); self.form(box,[('en_sid','Sinh viên',self.selected_student,[])])
         details=self.advanced(box); self.form(details,[('en_method','Phương pháp','SCREENING',['SCREENING','BASELINE']),
-            ('en_pid','Người tham gia','P01',None),('en_finger','Ngón tay','RI',None),('en_phase','Giai đoạn','pilot',['pilot','development','evaluation'])])
+            ('en_pid','Người tham gia','P01',None),('en_finger','Ngón tay','RI',None),('en_phase','Giai đoạn','pilot',['pilot','development','evaluation']),
+            ('en_count','Số lần đặt ngón','6',['6','2'])])
         self.controls['en_sid'].currentIndexChanged.connect(self.sync_enrollment_student)
+        self.controls['en_count'].currentIndexChanged.connect(self.update_controls)
         self.consent(box,'en_consent','Đồng ý thu và lưu mẫu vân tay cục bộ')
         self.actions(box,[('Bắt đầu đăng ký',self.start_enrollment,'primary',True,'en_start'),('Thu mẫu 1',self.capture_enrollment,'secondary',True,'en_capture'),
             ('Hủy đăng ký',self.cancel_enrollment,'ghost',True,'en_cancel'),('Xóa mẫu',self.delete_fingerprint,'danger',True,'en_delete')])
@@ -366,10 +371,15 @@ class Window(QMainWindow):
         if 'en_capture' in self.buttons:
             active=self.draft is not None and not self.draft.done
             self.buttons['en_capture'].setEnabled(self.app.admin and active and not self.busy)
-            self.buttons['en_capture'].setText('Thu mẫu 2' if active and self.draft.samples else 'Thu mẫu 1')
+            total=self.draft.target_samples if active else int(self.get('en_count'))
+            index=len(self.draft.samples)+1 if active else 1
+            self.buttons['en_capture'].setText(f'Thu mẫu {index} / {total}')
+            self.buttons['en_start'].setEnabled(self.app.admin and not active and not self.busy)
+            for key,kind in (('en_capture','primary' if active else 'secondary'),('en_start','secondary' if active else 'primary')):
+                self.buttons[key].kind=kind; self.buttons[key].update()
             self.buttons['en_cancel'].setEnabled(self.app.admin and active and not self.busy)
             self.buttons['en_delete'].setEnabled(self.app.admin and not active and not self.busy)
-            for key in ('en_sid','en_method','en_pid','en_finger','en_phase'):self.controls[key].setEnabled(not self.busy and not active)
+            for key in ('en_sid','en_method','en_pid','en_finger','en_phase','en_count'):self.controls[key].setEnabled(not self.busy and not active)
         self.update_attendance_ready()
         if not self.capture_allowed():
             for key in ('en_capture','q_capture','at_scan'):
@@ -432,19 +442,25 @@ class Window(QMainWindow):
         if not self.checks['en_consent'].isChecked():raise ValueError('Participant consent is required')
         if not self.get('en_sid'):raise ValueError('Chưa chọn sinh viên')
         if self.draft and not self.draft.done:
-            if not self.confirm('Đăng ký đang dở','Hủy cặp mẫu hiện tại để bắt đầu lại?'):return
+            if not self.confirm('Đăng ký đang dở','Hủy các mẫu đang thu để bắt đầu lại?'):return
             self.draft.cancel()
         pid=self.app.db.participant(self.get('en_pid'),self.get('en_phase'),True)
-        self.draft=self.app.enrollment(self.get('en_sid'),pid,self.get('en_finger'),self.get('en_method'))
-        self.reset_scanner('Enrollment','Sẵn sàng thu mẫu 1 / 2'); self.results['Enrollment'].setText('Mẫu 1 / 2')
+        self.draft=self.app.enrollment(self.get('en_sid'),pid,self.get('en_finger'),self.get('en_method'),target_samples=int(self.get('en_count')))
+        self.reset_scanner('Enrollment',self.enrollment_step()); self.results['Enrollment'].setText(f'Đã nhận 0 / {self.draft.target_samples} mẫu')
         self.en_preview.set_array(None); self.update_controls()
+
+    def enrollment_step(self):
+        draft=self.draft
+        prompts=('Đặt giữa đầu ngón','Nhấc và đặt lại giữa ngón','Lệch trái rất nhẹ','Lệch phải rất nhẹ','Lệch lên rất nhẹ','Lệch xuống rất nhẹ')
+        index=min(len(draft.qualities),draft.target_samples-1)
+        return f'Mẫu {index+1} / {draft.target_samples} · {prompts[index]}. Giữ cùng ngón.'
 
     def capture_enrollment(self):
         self.app.require_admin()
         if not self.draft or self.draft.done:raise ValueError('Start enrollment first')
         self.capture_gate(); draft=self.draft; self.capture_error=''
         def work():
-            try:image=self.app.capture(self.cancel)
+            try:image=self.app.capture(self.cancel,prompt=self.enrollment_step())
             except SensorError as error:
                 if self.cancel.is_set():draft.cancel(); return None,('ENROLLMENT_CANCELLED',None)
                 self.capture_error=str(error)
@@ -456,12 +472,13 @@ class Window(QMainWindow):
             image,(status,q)=value; text=MESSAGES.get(status,status)
             if status.startswith('ACQUISITION') and self.capture_error:text+='\n'+explain_error(self.capture_error)
             if q:text+=f'   Q {q.Q:.1f}'
-            if not draft.done:text+=f'   Còn {draft.limit-draft.attempts} lượt thử'
+            if status=='ENROLLED':text+=f'   {len(draft.qualities)} / {draft.target_samples}'
+            elif not draft.done:text+=f'\nĐã nhận {len(draft.qualities)} / {draft.target_samples} mẫu   ·   Còn {draft.limit-draft.attempts} lượt thử cho mẫu hiện tại'
             self.results['Enrollment'].setText(text)
             phase=('SUCCESS' if status=='ENROLLED' else 'CANCELLED' if status=='ENROLLMENT_CANCELLED' else
-                   'IDLE' if status=='SAMPLE_1_ACCEPTED_LIFT_AND_REPLACE_SAME_FINGER' else
+                   'IDLE' if status in ('SAMPLE_1_ACCEPTED_LIFT_AND_REPLACE_SAME_FINGER','SAMPLE_ACCEPTED') else
                    'FAILED' if status=='ENROLLMENT_FAILED' else 'RETRY')
-            self.scanners['Enrollment'].set_state(phase,text)
+            self.scanners['Enrollment'].set_state(phase,self.enrollment_step() if not draft.done else MESSAGES.get(status,status))
             if image is not None and status!='ENROLLMENT_CANCELLED':self.en_preview.set_array(image)
             self.write(text); self.refresh_all()
         self.run(work,done,self.scanners['Enrollment'])
@@ -469,6 +486,7 @@ class Window(QMainWindow):
     def cancel_enrollment(self):
         if self.draft:self.draft.cancel()
         if 'Enrollment' in self.scanners:self.scanners['Enrollment'].set_state('CANCELLED','Đã hủy đăng ký')
+        if 'Enrollment' in self.results:self.results['Enrollment'].setText('Đã hủy đăng ký. Các mẫu đang thu đã được bỏ.')
         self.update_controls()
 
     def delete_fingerprint(self):
@@ -519,6 +537,11 @@ class Window(QMainWindow):
         text=MESSAGES.get(result.get('status'),result.get('status',''))
         if result.get('score') is not None:text+=f"   NCC {result['score']:.3f} / {result['threshold']:.3f}"
         if result.get('Q') is not None:text+=f"   Q {result['Q']:.1f}"
+        alignment=result.get('alignment')
+        if alignment and alignment.get('reference_count')==6:
+            count=sum(score>=result['threshold'] for score in alignment['reference_scores'])
+            text+=f'\n{count} / 6 mẫu đạt ngưỡng · Cần ít nhất 2'
+        if result.get('status')=='NO_MATCH':text+='\nNhấc tay và đặt lại gần tâm của ngón đã đăng ký.'
         if result.get('error'):text+='\n'+explain_error(result['error'])
         return text
 

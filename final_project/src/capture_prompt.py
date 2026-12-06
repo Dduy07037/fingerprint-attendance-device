@@ -71,7 +71,7 @@ class CapturePromptController:
         self.cancelled=True
 
 
-def run_capture_prompt(capture,*,preview=False):
+def run_capture_prompt(capture,*,preview=False,prompt=''):
     """Show a small Vietnamese window, return one image or raise the real error.
 
     No pixels or progress messages are printed. sensor.py writes exactly 6,400
@@ -86,7 +86,7 @@ def run_capture_prompt(capture,*,preview=False):
     window.title(preview_label if preview else 'Thu vân tay – Fingerprint Attendance Device')
     background=COLORS['background']
     window.configure(bg=background)
-    width,height=500,380 if preview else 320
+    width,height=500,380 if preview or prompt else 320
     x=max(0,(window.winfo_screenwidth()-width)//2)
     y=max(0,(window.winfo_screenheight()-height)//2)
     window.geometry(f'{width}x{height}+{x}+{y}')
@@ -107,6 +107,9 @@ def run_capture_prompt(capture,*,preview=False):
              fg=COLORS['primary'],justify='left').pack(anchor='w',pady=(0,14))
     tk.Label(body,text=preview_label if preview else 'Đặt ngón lên cảm biến laptop',font=(FONT_FAMILY,17,'bold'),
              bg=background,fg=COLORS['text'],wraplength=440,justify='left').pack(anchor='w')
+    if prompt:
+        tk.Label(body,text=str(prompt)[:240],font=(FONT_FAMILY,11),bg=background,
+                 fg=COLORS['secondary'],wraplength=440,justify='left').pack(anchor='w',pady=(10,0))
     if preview:
         tk.Label(body,text='Ảnh tổng hợp · Không gọi WBF',font=(FONT_FAMILY,11),bg=background,
                  fg=COLORS['warning'],wraplength=440,justify='left').pack(anchor='w',pady=(8,0))

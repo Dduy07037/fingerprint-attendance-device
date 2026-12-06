@@ -27,7 +27,7 @@ Set-Location D:\biometric
 
 `--diagnose` liệt kê thiết bị, đọc TokenElevation và thử mở/đóng RAW; không capture và không cần đặt ngón. `CheckOnly` chỉ in đường launcher/argument/quyền dự kiến; không mở app hoặc UAC. Trong sandbox, PowerShell con có thể bị hạn chế đọc registry; không đổi policy vì lý do đó.
 
-Lần chẩn đoán gần nhất: ELAN eFSA80SA, unit 3, enumeration thành công, `is_elevated=false`, RAW `0x80070005`. Mở được RAW sau này vẫn chưa chứng minh capture/enrollment/verification trên nhiều người.
+Nếu phiên RAW trả `0x80070005`, kiểm tra trạng thái nâng quyền của đúng tiến trình vừa chạy. Mở được RAW chỉ xác nhận quyền phiên; khả năng thu và so khớp cần kiểm tra bằng ảnh mới.
 
 ## Chọn thư mục dữ liệu
 

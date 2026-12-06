@@ -178,7 +178,7 @@ class UIAcceptance(QtFixture):
     def test_gui_sensor_cancellation_ends_enrollment_without_consuming_retry(self):
         self.unlock();self.student('SV677');self.allow_capture();self.window.show_page('Enrollment');self.check('en_consent')
         self.window.start_enrollment()
-        def capture(cancel):cancel.set();raise SensorError('Cancelled test capture')
+        def capture(cancel,**kwargs):cancel.set();raise SensorError('Cancelled test capture')
         with patch.object(self.app,'capture',side_effect=capture):self.window.capture_enrollment();self.wait()
         self.assertTrue(self.window.draft.done);self.assertEqual(self.window.draft.attempts,0)
         self.assertFalse(self.app.db.query('SELECT * FROM templates'))
@@ -201,6 +201,7 @@ class UIAcceptance(QtFixture):
 
     def test_cancel_after_enrollment_commit_does_not_hide_the_saved_template(self):
         self.unlock();self.student('SV681');self.allow_capture();self.window.show_page('Enrollment');self.check('en_consent')
+        self.set('en_count','2')
         self.window.start_enrollment();self.window.capture_enrollment();self.wait()
         add=self.window.draft.add
         def commit_then_cancel(*args,**kwargs):

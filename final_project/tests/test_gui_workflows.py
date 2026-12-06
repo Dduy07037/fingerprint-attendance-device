@@ -23,6 +23,7 @@ class GUIWorkflows(QtFixture):
         self.assertEqual(self.window.get('en_sid'),'SV809');self.assertEqual(self.window.get('at_sid'),'SV809')
     def test_two_samples_controls_progress_and_success(self):
         self.unlock();self.student();self.allow_capture();self.window.show_page('Enrollment')
+        self.set('en_count','2')  # Explicit legacy-sized research protocol.
         self.assertFalse(self.window.buttons['en_capture'].isEnabled());self.check('en_consent');self.window.start_enrollment()
         self.window.capture_enrollment();self.wait();self.assertEqual(len(self.window.draft.samples),1)
         self.assertEqual(self.window.scanners['Enrollment'].phase,'IDLE','A valid first sample is not a failed/retry state')
@@ -63,7 +64,7 @@ class GUIWorkflows(QtFixture):
         self.assertFalse(self.window.checks['en_consent'].isChecked())
     def test_cancel_after_capture_never_saves_template(self):
         self.unlock();self.student();self.allow_capture();self.window.show_page('Enrollment');self.check('en_consent');self.window.start_enrollment()
-        def capture(cancel):cancel.set();return synthetic_image()
+        def capture(cancel,**kwargs):cancel.set();return synthetic_image()
         with patch.object(self.app,'capture',side_effect=capture):self.window.capture_enrollment();self.wait()
         self.assertTrue(self.window.draft.done);self.assertFalse(self.app.db.query('SELECT * FROM templates'))
     def test_raw_error_is_actionable_in_enrollment(self):

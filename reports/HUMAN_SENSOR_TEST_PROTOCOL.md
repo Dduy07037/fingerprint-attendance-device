@@ -1,6 +1,6 @@
 # Kiểm thử ELAN cần người trực tiếp quét — HUMAN INPUT REQUIRED
 
-**Chưa có PASS phần cứng mới cho toàn bộ ứng dụng.** Chẩn đoán gần nhất nhận ELAN nhưng mở RAW bị từ chối `0x80070005`. Các bước và bảng dưới đây là công việc còn chờ thực hiện, không phải kết quả đã đo. Không có người đồng ý trực tiếp đặt ngón thì không thể hoàn tất các bước thu ảnh.
+**Chưa có đánh giá phần cứng cho matcher v2 và bộ 6 mẫu.** Các bước và bảng dưới đây là phép kiểm tra cần thực hiện cho bản mới, không phải kết quả đã đo. Những lượt quét của phiên bản trước không thay thế phép đo này.
 
 Quy trình này đã đối chiếu với bản Qt chỉ ELAN thật ngày 06/12/2026. Hướng dẫn ngắn: [QUICK_START.md](../QUICK_START.md). Quyền riêng tư, lưu giữ và xóa: [CONSENT_AND_DATA_PROTOCOL.md](CONSENT_AND_DATA_PROTOCOL.md).
 
@@ -24,15 +24,15 @@ Không cần thêm sinh viên, tạo buổi hoặc đăng nhập quản trị ch
 
 Chỉ chuyển sang enrollment khi thu được ảnh thật đủ để kiểm tra. Một cửa sổ thu xuất hiện hoặc RAW mở được chưa đủ để đánh dấu capture PASS.
 
-## C. Đăng ký hai mẫu rồi kiểm tra điểm danh
+## C. Đăng ký 6 mẫu rồi kiểm tra điểm danh
 
 1. Chọn **Mở khóa quản trị** và tự tạo/nhập mật khẩu ứng dụng. Không có mật khẩu mặc định; không dùng mật khẩu thử trong mã test làm mật khẩu thật.
 2. Vào **Sinh viên**, tạo mã tham chiếu ẩn danh còn trống, ví dụ `P01_RI`. Thêm mã chưa tạo template.
 3. Vào **Đăng ký vân tay**, chọn đúng mã. Nếu làm pilot nghiên cứu, kiểm tra các trường **Người tham gia** `P01`, **Ngón tay** `RI`, **Giai đoạn** Pilot và **Phương pháp** đã chọn. Không đổi phase của participant đã dùng; nếu trùng mã thì chọn mã mới theo protocol.
-4. Xác nhận đồng ý → **Bắt đầu đăng ký → Thu mẫu 1**. Giữ cửa sổ thu ở phía trước, đặt ngón đã thống nhất lên cảm biến. Sau khi mẫu 1 được nhận, nhấc ngón ra; nhấn **Thu mẫu 2** và đặt lại **cùng ngón** để thu lần độc lập.
-5. Ghi cả retry, Q và lỗi. Chỉ thông báo **đăng ký thành công** sau đủ cặp phù hợp mới là template đã lưu. Hết lượt/hủy/không phù hợp phải được ghi đúng; không sửa ngưỡng hoặc gán MATCH chỉ để làm demo đi qua.
+4. Giữ **Số lần đặt ngón = 6**, xác nhận đồng ý → **Bắt đầu đăng ký → Thu mẫu 1 / 6**. Mỗi lần thu nhấc tay rồi đặt lại **cùng ngón**. Mẫu 1–2 ở giữa; mẫu 3–6 lệch trái, phải, lên, xuống rất nhẹ theo chỉ dẫn, vẫn phủ cảm biến.
+5. Ghi retry, Q và lỗi của từng lần. Chỉ sau thông báo **đã lưu, 6 / 6** mới có template mới. Đăng ký lại không cần xóa mẫu cũ; thử hủy giữa chừng để kiểm tra mẫu cũ còn nguyên. Không sửa ngưỡng hoặc gán MATCH để làm demo đi qua.
 6. Vào **Buổi điểm danh**, tạo/chọn buổi thử riêng, nhấn **Mở buổi** và kiểm tra **Đang mở** trong bảng.
-7. Vào **Điểm danh vân tay**, chọn đúng sinh viên, buổi và phương pháp tham chiếu, đồng ý rồi **Quét và điểm danh** bằng một probe mới. Ghi score, threshold, Q, thời gian và kết quả thực tế. Nếu không khớp thì giữ kết quả đó; đây chưa phải phép thử đã chắc chắn thành công.
+7. Vào **Điểm danh vân tay**, chọn đúng sinh viên, buổi và phương pháp, đồng ý rồi **Quét và điểm danh** bằng probe mới, đặt gần tâm như mẫu 1–2. Ghi score, threshold, số mẫu đạt, Q, thời gian và kết quả thật. Với 6 mẫu, score quyết định là cao thứ hai; cần ít nhất 2 mẫu đạt ngưỡng.
 8. Nếu lần đầu được ghi nhận, quét lại trong cùng buổi để kiểm tra duplicate không thêm dòng. Buổi đóng phải chặn điểm danh. Thử ngón khác có consent trong buổi mở khác hoặc ở Thực nghiệm; không khớp/lỗi thu/hủy không được tạo attendance.
 
 ## D. Kiểm tra matching nhỏ trước khi thu đại trà
@@ -40,6 +40,8 @@ Chỉ chuyển sang enrollment khi thu được ảnh thật đủ để kiểm 
 Vào **Thực nghiệm**, dùng pilot; chưa bắt đầu evaluation. Với một tham chiếu đã đăng ký, thử ít nhất 10 probe mới đúng ngón và 10 probe khác ngón/người có đồng ý. Khai báo đúng **Người thực tế**, **Ngón thực tế**, **Mã đối chiếu**, giai đoạn và cách đặt ngón. Nhấn **Xác minh**; các lượt này không tạo attendance.
 
 Xuất phân tích để xem phân bố score và các mẫu số, kể cả acquisition failure, processing failure và cancellation. Đúng người nhưng NO_MATCH là một quan sát cần ghi; khác người nhưng MATCH là lỗi chấp nhận nhầm cần giữ và phân tích. Không điều chỉnh nhãn ground truth theo kết quả matcher.
+
+Để kiểm tra cải thiện, thu probe mới ở vị trí giữa và lệch nhẹ; không dùng lại ảnh enrollment làm probe. Thử v1/v2 trong các profile pilot riêng với số lần thu và điều kiện được ghi rõ. Không gộp score hoặc FAR/FRR của v1 hai mẫu với v2 sáu mẫu. Khi so sánh riêng tác dụng lọc Q, Baseline và Screening phải cùng matcher, số mẫu và quy tắc quyết định; chỉ khác bước lọc Q. Không thay phiên bản/ngưỡng khi evaluation đã bắt đầu.
 
 Đây là kiểm tra tính khả thi nhỏ, không thay pilot 100 ảnh, hiệu chuẩn riêng genuine/impostor hoặc 1.440 lượt đánh giá. Nếu phân bố chồng lấp lớn, báo giới hạn NCC/ảnh 80 × 80, không dùng app để quyết định điểm danh có hệ quả thực tế. Khóa protocol và tham chiếu trước evaluation.
 
@@ -52,7 +54,7 @@ Hủy enrollment còn dở trước khi xóa. Vào **Đăng ký vân tay → Xó
 | Khởi chạy được phép và mở RAW | Tài khoản phù hợp, elevation, HRESULT, thời điểm; không ghi mật khẩu | HUMAN INPUT / AUTHORIZED LAUNCH REQUIRED | Chưa có |
 | Thu ảnh thật và phân tích Q | Nguồn ELAN, ảnh mới, C/F/O/Q và trạng thái capture | HUMAN INPUT REQUIRED | Chưa có |
 | Hủy/timeout thu thật | Lỗi/hủy đúng và không tạo template/attendance | HUMAN INPUT REQUIRED | Chưa có |
-| Enrollment thật hai mẫu | Hai mẫu độc lập, retry, Q/pair score, trạng thái thành công hoặc thất bại thật | HUMAN INPUT REQUIRED | Chưa có |
+| Enrollment thật sáu mẫu | Sáu lần đặt độc lập cùng ngón, retry, Q/pair score, hủy/giữ mẫu cũ | HUMAN INPUT REQUIRED | Chưa có |
 | Genuine/impostor mới | Trial thật có actual participant/finger, score và ground truth | HUMAN INPUT REQUIRED | Chưa có |
 | Điểm danh thật từ đầu đến cuối | Kết quả matcher thực tế; nếu ghi thành công thì đúng một attendance row | HUMAN INPUT REQUIRED | Chưa có |
 | Duplicate, buổi đóng và xóa mẫu | Không ghi trùng/ghi buổi đóng; xóa đúng mẫu ứng dụng | HUMAN INPUT REQUIRED | Chưa có |

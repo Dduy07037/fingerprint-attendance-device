@@ -1,15 +1,17 @@
-"""Two-sample enrollment state machine; old template survives a failed replacement."""
+"""Multi-view enrollment; old template survives incomplete/failed replacement."""
 import json
 import sqlite3
 from time import perf_counter
 from .database import identifier, now
-from .fingerprint_matcher import extract,compare,pack,MATCHER_VERSION,PAIR_THRESHOLD
+from .fingerprint_matcher import extract,compare,pack,MATCHER_VERSION,PAIR_THRESHOLD,MIN_OVERLAP,REFERENCE_COUNTS
 from .image_quality import analyze,QUALITY_VERSION
 from .privacy import protect
 
 
 class Enrollment:
-    def __init__(self,db,sid,pid,finger,method,q_threshold=55,max_attempts=3):
+    def __init__(self,db,sid,pid,finger,method,q_threshold=55,max_attempts=3,target_samples=6):
+        if type(target_samples) is not int or target_samples not in REFERENCE_COUNTS:
+            raise ValueError('Enrollment requires 2 or 6 separately captured samples')
         self.db,self.sid,self.pid = db,identifier(sid),identifier(pid)
         self.finger,self.method = finger.strip().upper(),method
         if not self.finger or len(self.finger)>24 or method not in ('BASELINE','SCREENING'):
@@ -22,10 +24,12 @@ class Enrollment:
         if other and (other[0]['participant_id'],other[0]['finger'])!=(self.pid,self.finger):
             raise ValueError('Both methods must use the same participant and finger; delete both fingerprints before reassigning this student')
         self.threshold,self.limit=q_threshold,max_attempts
+        self.target_samples=target_samples
         self.samples,self.qualities,self.attempts=[],[],0
+        self.pair_scores=[]
         self.done=False
         self.started=perf_counter()
-        db.event('ENROLLMENT_START','STARTED',self.sid,{'method':method,'participant':pid})
+        db.event('ENROLLMENT_START','STARTED',self.sid,{'method':method,'participant':pid,'sample_count':target_samples,'matcher':MATCHER_VERSION})
 
     def add(self,image,cancel=None):
         if self.done:
@@ -65,27 +69,43 @@ class Enrollment:
                 return cancelled(q)
             if pair.score<PAIR_THRESHOLD:
                 return self.reject('INCONSISTENT_SAMPLES_RETRY',q)
-            encrypted=protect(pack([self.samples[0],sample]),self.db.mode)
+            support=pair.score
+            if len(self.samples)>1:
+                # Every new view needs the fixed anchor AND another accepted
+                # acquisition. Do not allow a chain of drifting reference views.
+                scores=[]
+                for previous in self.samples[1:]:
+                    scores.append(compare(previous,sample).score)
+                    if stop_requested():return cancelled(q)
+                support=max(scores)
+                if support<PAIR_THRESHOLD:
+                    return self.reject('INCONSISTENT_SAMPLES_RETRY',q)
+            self.pair_scores.append(min(pair.score,support))
+        accepted=[*self.samples,sample]
+        if len(accepted)==self.target_samples:
+            encrypted=protect(pack(accepted),self.db.mode)
             if stop_requested():
                 return cancelled(q)
-            config=json.dumps({'q_version':QUALITY_VERSION,'q_threshold':self.threshold,'pair_threshold':PAIR_THRESHOLD,'max_attempts_per_sample':self.limit},sort_keys=True)
+            config=json.dumps({'q_version':QUALITY_VERSION,'q_threshold':self.threshold,'pair_threshold':PAIR_THRESHOLD,'max_attempts_per_sample':self.limit,'sample_count':self.target_samples,'matcher':MATCHER_VERSION,'minimum_overlap':MIN_OVERLAP,'required_matches':2 if self.target_samples==6 else 1},sort_keys=True)
             try:
                 if stop_requested():
                     return cancelled(q)
-                self.db.save_template((self.sid,self.method,self.pid,self.finger,encrypted,now(),self.qualities[0].Q,q.Q,pair.score,MATCHER_VERSION,config))
+                self.db.save_template((self.sid,self.method,self.pid,self.finger,encrypted,now(),self.qualities[0].Q,q.Q,min(self.pair_scores),MATCHER_VERSION,config))
             except (ValueError,sqlite3.IntegrityError) as exc:
                 self.finish('ENROLLMENT_FAILED',{'cause':str(exc)})
                 raise
-            self.finish('ENROLLED',{'pair_score':pair.score,'Q1':self.qualities[0].Q,'Q2':q.Q})
+            self.qualities.append(q)
+            self.finish('ENROLLED',{'pair_score':min(self.pair_scores),'qualities':[v.Q for v in self.qualities]})
             return 'ENROLLED',q
         self.samples.append(sample)
         self.qualities.append(q)
         self.attempts=0
-        self.db.event('ENROLLMENT_SAMPLE','SAMPLE_1_ACCEPTED',self.sid,{'Q':q.Q,'method':self.method})
-        return 'SAMPLE_1_ACCEPTED_LIFT_AND_REPLACE_SAME_FINGER',q
+        status='SAMPLE_1_ACCEPTED' if len(self.samples)==1 else 'SAMPLE_ACCEPTED'
+        self.db.event('ENROLLMENT_SAMPLE',status,self.sid,{'Q':q.Q,'method':self.method,'sample_index':len(self.samples),'sample_count':self.target_samples})
+        return ('SAMPLE_1_ACCEPTED_LIFT_AND_REPLACE_SAME_FINGER' if len(self.samples)==1 else status),q
 
     def reject(self,status,q=None,error=''):
-        self.db.event('ENROLLMENT_SAMPLE',status,self.sid,{'attempt':self.attempts,'method':self.method,'Q':q.Q if q else None,'error':str(error)[:1500]})
+        self.db.event('ENROLLMENT_SAMPLE',status,self.sid,{'attempt':self.attempts,'sample_index':len(self.samples)+1,'sample_count':self.target_samples,'method':self.method,'Q':q.Q if q else None,'error':str(error)[:1500]})
         if self.attempts>=self.limit:
             self.finish('ENROLLMENT_FAILED',{'cause':status})
             return 'ENROLLMENT_FAILED',q
@@ -101,7 +121,7 @@ class Enrollment:
         if self.done:
             return
         self.done=True
-        self.db.event('ENROLLMENT_FINAL',status,self.sid,{'method':self.method,'total_ms':(perf_counter()-self.started)*1000,**(details or {})})
+        self.db.event('ENROLLMENT_FINAL',status,self.sid,{'method':self.method,'sample_count':self.target_samples,'accepted_samples':len(self.qualities),'matcher':MATCHER_VERSION,'total_ms':(perf_counter()-self.started)*1000,**(details or {})})
         self.samples.clear()
 
     def cancel(self):

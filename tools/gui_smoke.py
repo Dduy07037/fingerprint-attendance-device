@@ -55,7 +55,8 @@ with tempfile.TemporaryDirectory() as temp,\
         window.add_student();assert len(app.db.students())==1
         window.show_page('Enrollment');window.checks['en_consent'].setChecked(True);window.start_enrollment()
         window.capture_enrollment();wait(window);assert len(window.draft.samples)==1 and not window.draft.done
-        window.capture_enrollment();wait(window);assert window.draft.done
+        for _ in range(window.draft.target_samples-1):window.capture_enrollment();wait(window)
+        assert window.draft.done
         assert len(app.db.query('SELECT * FROM templates'))==1
         window.show_page('Sessions');set_value(window,'session_id','BUOI_SMOKE');window.create_session();window.change_session('OPEN')
         window.show_page('Attendance');window.checks['at_consent'].setChecked(True);window.attend();wait(window)
@@ -71,7 +72,7 @@ with tempfile.TemporaryDirectory() as temp,\
         result={'status':'PASS','framework':'PySide6 Qt','mode':'SIMULATION',
                 'proof_boundary':'Injected SYNTHETIC software fixture only; not ELAN hardware evidence',
                 'physical_capture_called':False,'temporary_database':True,'pages_built':pages,
-                'workflow':'add -> two captures -> template -> open session -> attendance -> duplicate -> quality previews',
+                'workflow':'add -> six captures -> template -> open session -> attendance -> duplicate -> quality previews',
                 'real_capture':'HUMAN INPUT REQUIRED'}
     finally:
         window.cancel.set();window.close();pump();window.deleteLater()

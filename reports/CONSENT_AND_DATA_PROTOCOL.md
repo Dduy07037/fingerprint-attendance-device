@@ -2,7 +2,7 @@
 
 Trước khi thu, giải thích: đây là nghiên cứu đại học về chất lượng ảnh lúc đăng ký và xác minh 1:1. Tham gia tự nguyện; có thể từ chối, dừng hoặc yêu cầu xóa template của ứng dụng. Không ảnh hưởng đăng nhập Windows. Không thu từ kho Windows Hello đã đăng ký.
 
-Mẫu giải thích cho người tham gia: “Ứng dụng thu mẫu vân tay bạn chủ động đặt lên cảm biến để đo chất lượng và thử so khớp. Ảnh gốc dùng trong bộ nhớ, không được lưu thành file. Hai mẫu dẫn xuất có cấu trúc đường vân được mã hóa cục bộ theo tài khoản Windows để làm tham chiếu. Chúng vẫn là dữ liệu nhạy cảm. Nhật ký có mã participant, điểm số, kết quả và thời gian. Không tải lên dịch vụ bên ngoài. Bạn có thể dừng và yêu cầu xóa dữ liệu đăng ký.”
+Mẫu giải thích cho người tham gia: “Ứng dụng thu mẫu vân tay bạn chủ động đặt lên cảm biến để đo chất lượng và thử so khớp. Ảnh gốc dùng trong bộ nhớ, không được lưu thành file. Bộ tham chiếu mặc định có 6 lần thu cùng ngón; protocol đối chiếu có thể dùng 2 lần. Các mẫu dẫn xuất có cấu trúc đường vân được mã hóa cục bộ theo tài khoản Windows. Chúng vẫn là dữ liệu nhạy cảm. Nhật ký có mã participant, điểm số, kết quả và thời gian. Không tải lên dịch vụ bên ngoài. Bạn có thể dừng và yêu cầu xóa dữ liệu đăng ký.”
 
 Chỉ tick ô consent sau khi người tham gia đã hiểu và đồng ý. Bảng participants ghi timestamp xác nhận bởi người vận hành; nó không thay chữ ký/biểu mẫu nếu trường yêu cầu. Không đặt tên thật trong participant ID. Thống nhất nhãn ngón RI/LI trước khi thu và duy trì nhất quán.
 

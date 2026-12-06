@@ -32,7 +32,7 @@ class CoreRegressionTests(unittest.TestCase):
         self.temp.cleanup()
 
     def enroll(self,pid='P01',method='SCREENING'):
-        draft=self.app.enrollment('DEMO001',pid,'RI',method)
+        draft=self.app.enrollment('DEMO001',pid,'RI',method,target_samples=2)
         draft.add(synthetic_image())
         self.assertEqual(draft.add(synthetic_image())[0],'ENROLLED')
         return draft
@@ -64,8 +64,8 @@ class CoreRegressionTests(unittest.TestCase):
 
     def test_cancel_during_matching_never_records_attendance(self):
         self.enroll();self.open_session();cancel=threading.Event()
-        def matching(samples,image):
-            result=verify(samples,image)
+        def matching(samples,image,**kwargs):
+            result=verify(samples,image,**kwargs)
             cancel.set()
             return result
         with patch('src.attendance.verify',side_effect=matching):
@@ -95,7 +95,7 @@ class CoreRegressionTests(unittest.TestCase):
         self.assertIn('cancel',result['error'].lower())
 
     def test_invalid_captures_consume_enrollment_retry_budget(self):
-        draft=self.app.enrollment('DEMO001','P01','RI','SCREENING')
+        draft=self.app.enrollment('DEMO001','P01','RI','SCREENING',target_samples=2)
         for image in (None,np.zeros((79,80),np.uint8),np.zeros((80,80),np.float32)):
             status,q=draft.add(image)
             self.assertIsNone(q)
@@ -106,7 +106,7 @@ class CoreRegressionTests(unittest.TestCase):
         self.assertFalse(self.db.query('SELECT * FROM templates'))
 
     def test_capture_error_is_retained_and_final_draft_rejects_more_attempts(self):
-        draft=self.app.enrollment('DEMO001','P01','RI','BASELINE')
+        draft=self.app.enrollment('DEMO001','P01','RI','BASELINE',target_samples=2)
         for _ in range(3):
             draft.acquisition_failure('Open RAW: HRESULT 0x80070005')
         events=self.db.query("SELECT details FROM events WHERE kind='ENROLLMENT_SAMPLE'")
@@ -144,7 +144,7 @@ class CoreRegressionTests(unittest.TestCase):
         self.enroll('P02','BASELINE')
         self.enroll('P02','SCREENING')
         old=self.db.template('DEMO001','SCREENING')['template']
-        draft=self.app.enrollment('DEMO001','P02','RI','SCREENING')
+        draft=self.app.enrollment('DEMO001','P02','RI','SCREENING',target_samples=2)
         draft.add(synthetic_image())
         self.app.authenticate('DEMO001',method='BASELINE',trial={
             'participant_id':'P02','actual_finger':'RI','phase':'evaluation','condition':'NORMAL'})

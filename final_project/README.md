@@ -5,9 +5,9 @@ Bản hiện hành dùng **Qt/PySide6 và ELAN thật**, với hai chức năng 
 Từ thư mục `D:\biometric`, nháy đúp [START_PROJECT.bat](../START_PROJECT.bat). Launcher kiểm quyền và yêu cầu UAC khi cần; người dùng tự chấp thuận khi được phép, bằng cùng tài khoản Windows bảo vệ template. [START_ELAN_ADMIN.bat](../START_ELAN_ADMIN.bat) là alias cùng đường chạy. Sản phẩm không có mô phỏng hoặc đổi nguồn.
 
 - **Chất lượng ảnh:** đồng ý → Thu và phân tích. Không cần sinh viên, buổi hoặc đăng nhập quản trị. Xem ảnh gốc/làm mờ/mask và C/F/O/Q.
-- **Điểm danh:** Mở khóa quản trị → thêm sinh viên → đăng ký hai mẫu cùng ngón → tạo/mở buổi → chọn sinh viên/buổi → đồng ý → Quét và điểm danh. Luồng xác minh 1:1 không thêm dòng trùng.
+- **Điểm danh:** Mở khóa quản trị → thêm sinh viên → đăng ký 6 mẫu cùng ngón → tạo/mở buổi → chọn sinh viên/buổi → đồng ý → Quét và điểm danh. Luồng xác minh 1:1 cần ít nhất 2/6 mẫu đạt ngưỡng và không thêm dòng trùng.
 
-Giữ cửa sổ quét riêng ở phía trước và đặt ngón lên cảm biến vật lý khi được yêu cầu. Kiểm tra cảm biến chỉ enum/mở/đóng RAW, không thu ảnh. Chẩn đoán 06/12/2026 nhận ELAN eFSA80SA unit 3 nhưng token agent chưa elevated và RAW trả `0x80070005`; chưa có capture/enrollment/verification ELAN mới được xác nhận. Không đổi driver hoặc Windows Hello để ép thu.
+Giữ cửa sổ quét riêng ở phía trước và đặt ngón lên cảm biến vật lý theo từng bước. Kiểm tra cảm biến chỉ enum/mở/đóng RAW, không thu ảnh. Mẫu v1 hai ảnh vẫn dùng matcher cũ; đăng ký lại hoàn tất mới chuyển sang v2. Chưa có đánh giá FAR/FRR thật cho v2. Không đổi driver hoặc Windows Hello để ép thu.
 
 Chạy kiểm thử từ thư mục gốc:
 

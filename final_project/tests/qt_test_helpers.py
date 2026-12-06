@@ -76,7 +76,8 @@ class QtFixture(unittest.TestCase):
         self.window.show_page('Students');self.set('student_id',sid);self.set('student_name',name);self.window.add_student();self.pump()
     def enrollment(self):
         self.window.show_page('Enrollment');self.check('en_consent');self.window.start_enrollment()
-        self.window.capture_enrollment();self.wait();self.window.capture_enrollment();self.wait();self.assertTrue(self.window.draft.done)
+        for _ in range(self.window.draft.target_samples):self.window.capture_enrollment();self.wait()
+        self.assertTrue(self.window.draft.done)
     def session(self,sid='LOP009'):
         self.window.show_page('Sessions');self.set('session_id',sid);self.window.create_session();self.window.change_session('OPEN');self.pump()
     def result(self,page):return self.window.results[page].text()

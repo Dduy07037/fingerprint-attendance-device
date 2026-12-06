@@ -71,6 +71,18 @@ def check(hr, operation):
         raise SensorError(f'{operation}: HRESULT 0x{hr & 0xFFFFFFFF:08X}. RAW access may require an authorized elevated launch; do not change Windows security settings.')
 
 
+def reject_message(detail):
+    """WBF reject codes, as defined by Microsoft in winbio_types.h.
+
+    Zero/unknown codes do not establish a placement or quality diagnosis.
+    """
+    messages={1:'Ngón đặt quá cao',2:'Ngón đặt quá thấp',3:'Ngón lệch trái',
+              4:'Ngón lệch phải',5:'Di chuyển ngón quá nhanh',6:'Di chuyển ngón quá chậm',
+              7:'Ảnh vân chất lượng thấp',8:'Ngón đặt quá nghiêng',
+              9:'Vùng vân thu được quá ngắn',10:'Thiết bị không ghép được các lần thu'}
+    return messages.get(detail,'Thiết bị không cung cấp nguyên nhân thu ảnh cụ thể')
+
+
 def process_token_info():
     """Read this process's TokenElevation; never request or change privileges."""
     if os.name != 'nt':
@@ -191,7 +203,7 @@ def capture_native():
     check(dll.WinBioOpenSession(8,1,1,None,0,ct.c_void_p(1),ct.byref(session)), 'Open RAW')
     try:
         hr = dll.WinBioCaptureSample(session,0,0x20,ct.byref(unit),ct.byref(sample),ct.byref(size),ct.byref(reject))
-        check(hr, f'Capture (reject detail {reject.value})')
+        check(hr, f'Capture (reject detail {reject.value}; {reject_message(reject.value)})')
         if not sample.value or not 32 <= size.value <= 2_000_000:
             raise SensorError('Invalid sample allocation')
         return parse_bir(ct.string_at(sample,size.value))
@@ -204,11 +216,13 @@ def capture_native():
 class ElanSensor:
     mode = 'REAL_ELAN_EXPERIMENTAL'
 
-    def capture(self, cancel=None, timeout=25):
+    def capture(self, cancel=None, timeout=25, prompt=''):
         if cancel is not None and cancel.is_set():
             raise SensorError('Capture cancelled')
         try:
-            proc = subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'--worker'], stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            command=[sys.executable,str(Path(__file__).resolve()),'--worker']
+            if prompt:command.extend(['--prompt',str(prompt)[:240]])
+            proc = subprocess.Popen(command, stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         except OSError as exc:
             raise SensorError(f'Cannot start sensor capture process: {exc}') from exc
         deadline = time.monotonic()+timeout
@@ -224,7 +238,7 @@ class ElanSensor:
                 except subprocess.TimeoutExpired:
                     continue
             if proc.returncode or len(out) != 6400:
-                message=err.decode('utf-8',errors='replace')[:1500] or 'Capture failed'
+                message=err.decode('utf-8',errors='replace').strip()[:1500] or f'Capture failed: worker exit {proc.returncode}; received {len(out)} of 6400 image bytes'
                 if message.startswith('CAPTURE_CANCELLED:') and cancel is not None:
                     cancel.set()
                 raise SensorError(message)
@@ -250,7 +264,7 @@ class SyntheticSensor:
     def __init__(self, seed=14):
         self.seed = seed
 
-    def capture(self, cancel=None, timeout=25):
+    def capture(self, cancel=None, timeout=25, prompt=''):
         if cancel is not None and cancel.is_set():
             raise SensorError('Capture cancelled')
         return synthetic_image(self.seed)
@@ -262,7 +276,8 @@ if __name__ == '__main__':
     try:
         if '--worker' in sys.argv:
             from capture_prompt import run_capture_prompt
-            sys.stdout.buffer.write(run_capture_prompt(capture_native).tobytes())
+            prompt=sys.argv[sys.argv.index('--prompt')+1] if '--prompt' in sys.argv else ''
+            sys.stdout.buffer.write(run_capture_prompt(capture_native,prompt=prompt).tobytes())
         else:
             import json
             print(json.dumps(diagnose(),ensure_ascii=False,indent=2))

@@ -41,7 +41,7 @@ class SoftwareTests(unittest.TestCase):
     def tearDown(self):self.tmp.cleanup()
 
     def enroll(self,method='SCREENING'):
-        e=self.app.enrollment('DEMO001','P01','RI',method)
+        e=self.app.enrollment('DEMO001','P01','RI',method,target_samples=2)
         self.assertIn('SAMPLE_1',e.add(self.sensor.capture())[0])
         self.assertEqual(e.add(self.sensor.capture())[0],'ENROLLED')
         return e
@@ -116,13 +116,13 @@ class SoftwareTests(unittest.TestCase):
         self.assertNotIn(data,cipher);self.assertEqual(unprotect(cipher,'REAL_ELAN_EXPERIMENTAL'),data)
 
     def test_enrollment_requires_two_consistent_samples(self):
-        e=self.app.enrollment('DEMO001','P01','RI','SCREENING')
+        e=self.app.enrollment('DEMO001','P01','RI','SCREENING',target_samples=2)
         e.add(self.sensor.capture())
         with self.assertRaises(ValueError):self.db.template('DEMO001','SCREENING')
         e.add(self.sensor.capture());self.assertTrue(self.db.template('DEMO001','SCREENING')['template'])
 
     def test_quality_retries_have_limit(self):
-        e=self.app.enrollment('DEMO001','P01','RI','SCREENING')
+        e=self.app.enrollment('DEMO001','P01','RI','SCREENING',target_samples=2)
         for _ in range(3):status,q=e.add(np.full((80,80),255,np.uint8))
         self.assertEqual(status,'ENROLLMENT_FAILED');self.assertTrue(e.done)
         with self.assertRaises(ValueError):self.db.template('DEMO001','SCREENING')
@@ -130,23 +130,23 @@ class SoftwareTests(unittest.TestCase):
     def test_baseline_skips_extra_q_filter(self):
         self.app.set_config(100,[.65,.75,.85],'TEST ONLY')
         self.enroll('BASELINE')
-        e=self.app.enrollment('DEMO001','P01','RI','SCREENING')
+        e=self.app.enrollment('DEMO001','P01','RI','SCREENING',target_samples=2)
         self.assertEqual(e.add(self.sensor.capture())[0],'QUALITY_RETRY')
 
     def test_failed_replacement_retains_old_template(self):
         self.enroll();old=self.db.template('DEMO001','SCREENING')['template']
-        e=self.app.enrollment('DEMO001','P01','RI','SCREENING')
+        e=self.app.enrollment('DEMO001','P01','RI','SCREENING',target_samples=2)
         for _ in range(3):e.add(np.full((80,80),255,np.uint8))
         self.assertEqual(old,self.db.template('DEMO001','SCREENING')['template'])
 
     def test_inconsistent_samples_and_cancel(self):
-        e=self.app.enrollment('DEMO001','P01','RI','BASELINE');e.add(self.sensor.capture())
+        e=self.app.enrollment('DEMO001','P01','RI','BASELINE',target_samples=2);e.add(self.sensor.capture())
         noise=np.random.default_rng(3).integers(0,256,(80,80),np.uint8)
         self.assertEqual(e.add(noise)[0],'INCONSISTENT_SAMPLES_RETRY');e.cancel()
         self.assertTrue(e.done)
 
     def test_capture_failures_during_enrollment(self):
-        e=self.app.enrollment('DEMO001','P01','RI','SCREENING')
+        e=self.app.enrollment('DEMO001','P01','RI','SCREENING',target_samples=2)
         for _ in range(3):status,q=e.acquisition_failure('test timeout')
         self.assertEqual(status,'ENROLLMENT_FAILED')
 
@@ -197,7 +197,7 @@ class SoftwareTests(unittest.TestCase):
 
     def test_admin_and_consent(self):
         self.app.admin=False
-        with self.assertRaises(PermissionError):self.app.enrollment('DEMO001','P01','RI','BASELINE')
+        with self.assertRaises(PermissionError):self.app.enrollment('DEMO001','P01','RI','BASELINE',target_samples=2)
         with self.assertRaises(PermissionError):self.app.login('wrong-password')
         with self.assertRaises(ValueError):self.db.participant('P02','pilot',False)
         with self.assertRaises(ValueError):self.db.participant('P01','evaluation',True)
@@ -224,10 +224,10 @@ class SoftwareTests(unittest.TestCase):
 
     def test_evaluation_freezes_thresholds_and_templates(self):
         self.db.participant('P02','evaluation',True)
-        e=self.app.enrollment('DEMO001','P02','RI','SCREENING');e.add(synthetic_image());e.add(synthetic_image())
+        e=self.app.enrollment('DEMO001','P02','RI','SCREENING',target_samples=2);e.add(synthetic_image());e.add(synthetic_image())
         self.app.authenticate('DEMO001',trial={'participant_id':'P02','actual_finger':'RI','phase':'evaluation','condition':'NORMAL'})
         with self.assertRaises(ValueError):self.app.set_config(56,[.6,.7,.8],'test')
-        with self.assertRaises(ValueError):self.app.enrollment('DEMO001','P02','RI','SCREENING')
+        with self.assertRaises(ValueError):self.app.enrollment('DEMO001','P02','RI','SCREENING',target_samples=2)
 
     def test_empty_metrics_are_not_zero_accuracy(self):
         result=export_analysis(self.db,self.path/'empty');self.assertEqual(result['groups'],[])

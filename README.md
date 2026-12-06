@@ -7,7 +7,8 @@
 ## Chức năng
 
 - Quản lý sinh viên và buổi điểm danh.
-- Đăng ký hai mẫu cùng ngón, kiểm tra tính nhất quán và lưu template cục bộ bằng Windows DPAPI.
+- Đăng ký 6 lần đặt cùng ngón, kiểm tra tính nhất quán và lưu template cục bộ bằng Windows DPAPI.
+- Căn chỉnh ảnh bị lệch/xoay; mẫu mới cần ít nhất 2/6 ảnh tham chiếu đạt ngưỡng. Mẫu hai ảnh cũ vẫn sử dụng được theo thuật toán cũ.
 - Xác minh 1:1, chỉ ghi nhận khi khớp và buổi đang mở; chống điểm danh trùng.
 - Hiển thị ảnh gốc 80 × 80, ảnh xử lý, mask và các chỉ số C, F, O, Q.
 - Ghi nhật ký, xuất CSV và chuẩn bị thực nghiệm Baseline/Screening.
@@ -43,13 +44,15 @@ Từ thư mục gốc repository:
 .\.venv\Scripts\python.exe final_project\main.py --diagnose
 ```
 
-Lượt kiểm tra bản Qt ngày 06/12/2026 đạt **152/152 PASS**. Smoke test dựng đủ tám trang và chạy enrollment → attendance → duplicate → quality trên dữ liệu tổng hợp, không gọi WBF capture. Xem [báo cáo kiểm thử](TEST_REPORT.md). `--diagnose` chỉ liệt kê thiết bị và mở/đóng RAW, không thu ảnh.
+Kiểm thử bản Qt và matcher v2 gồm các trường hợp lệch/xoay, mẫu gây nhầm, đăng ký 6 mẫu, tương thích mẫu cũ, hủy/rollback và điểm danh. Smoke test dựng đủ tám trang trên dữ liệu tổng hợp, không gọi WBF capture. Kết quả và giới hạn đo được ghi tại [báo cáo kiểm thử](TEST_REPORT.md). `--diagnose` chỉ liệt kê thiết bị và mở/đóng RAW, không thu ảnh.
 
 ## Giới hạn hiện tại
 
-Lần kiểm tra phần cứng nhận ELAN eFSA80SA nhưng tiến trình chưa nâng quyền trả `0x80070005` khi mở RAW. Chưa xác nhận quét ELAN mới, enrollment/verification nhiều người hay FAR/FRR thật. Có mã thu ảnh WBF và luồng focus/timeout/hủy; cần người đồng ý trực tiếp quét để kiểm chứng.
+Bản v2 cần đăng ký lại 6 mẫu để sử dụng cách xác minh mới. Đăng ký lại sẽ thay mẫu của phương pháp đang chọn sau khi hoàn tất; hủy hoặc thất bại giữ mẫu cũ. Chưa đo FAR/FRR thật hay mức cải thiện trên nhiều người cho bản này. Ảnh 80 × 80 chỉ chứa một vùng nhỏ: căn chỉnh không khôi phục phần vân nằm ngoài cảm biến.
 
 Q không phải matching score hoặc xác suất đúng người. Q55, pair .45 và các ngưỡng NCC .65/.75/.85 là mặc định chưa hiệu chuẩn. Chưa có liveness hay kiểm chứng chống vân tay giả; đây là nguyên mẫu nghiên cứu.
+
+Matcher v2 tìm góc ±25° từng 1° và dịch ±24 px từng pixel, với vùng chồng lấp ít nhất 70% foreground lớn hơn và tối thiểu 1.024 pixel. Không scale/ghép ảnh. Với 6 mẫu, score quyết định là NCC cao thứ hai; các ngưỡng không được hạ. Khi nghiên cứu, hai nhánh Baseline/Screening phải dùng cùng phiên bản, số mẫu và quy tắc quyết định; protocol khác nhau được tách khi phân tích.
 
 ## Dữ liệu và cấu trúc
 

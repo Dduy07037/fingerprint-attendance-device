@@ -26,6 +26,7 @@ tools/*
 !tools/start_elan_admin.ps1
 !tools/run_tests.py
 !tools/gui_smoke.py
+!tools/benchmark_matcher.py
 
 !src/
 src/*
